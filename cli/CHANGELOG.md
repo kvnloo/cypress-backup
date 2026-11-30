@@ -7,6 +7,7 @@
 
 **Bugfixes:**
 
+- Fixed an issue where, in browsers that no longer fire the `unload` event such as Chrome 153 and later in `cypress open`, Cypress stopped handling `window.alert()` and `window.confirm()` after the first page a test loaded. Native dialogs paused the run until dismissed by hand, and `window:alert` and `window:confirm` handlers were not called. Fixes [#34856](https://github.com/cypress-io/cypress/issues/34856).
 - `requestAnimationFrame()` callbacks in your application that come due while [`cy.screenshot()`](https://on.cypress.io/screenshot) takes a screenshot now receive the time they run once the screenshot finishes, as they would in a real frame, instead of the time they came due. Fixed in [#35566](https://github.com/cypress-io/cypress/pull/35566).
 - Fixed an issue where setting up a testing type wrote `import` and `export default` into an empty `cypress.config.cjs` when your `package.json` has `"type": "module"`, so the configuration file then failed to load. Fixed in [#35543](https://github.com/cypress-io/cypress/pull/35543).
 - Fixed a regression in [16.4.0](#16-4-0) where every page logged `ReferenceError` errors to the browser console, service workers failed to register in Electron and Firefox, and clicking a download link waited longer before the download was detected. Fixes [#35549](https://github.com/cypress-io/cypress/issues/35549).
