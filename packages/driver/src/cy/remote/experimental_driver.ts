@@ -15,6 +15,7 @@ import { createRemoteClock } from './clock'
 import { createRemotePage } from './screenshot_page'
 import querying from './commands/querying'
 import windowCommands from './commands/window'
+import { createRemoteSnapshots } from './snapshots'
 
 const returnedFalse = (result) => result === false
 
@@ -57,16 +58,23 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   }
 
   const { createSnapshot } = cy
+  const remoteSnapshots = createRemoteSnapshots(Cypress)
 
+  remoteSnapshots.clear()
+
+  // the AUT's document is captured on the server, which holds it so the runner doesn't have to
   cy.createSnapshot = (name?, $elToHighlight?, preprocessedSnapshot?, relatedLog?) => {
-    // the runner can't clone a cross-origin AUT's document
-    if (!preprocessedSnapshot && state('document') && !isRunnerAbleToCommunicateWithAut()) {
-      Cypress.action('cy:snapshot', name)
-
-      return null
+    if (preprocessedSnapshot) {
+      return createSnapshot(name, $elToHighlight, preprocessedSnapshot, relatedLog)
     }
 
-    return createSnapshot(name, $elToHighlight, preprocessedSnapshot, relatedLog)
+    Cypress.action('cy:snapshot', name)
+
+    return {
+      name,
+      timestamp: performance.now() + performance.timeOrigin,
+      remote: remoteSnapshots.take(relatedLog?.remoteSubject),
+    }
   }
 
   // the agent script in a cross-origin AUT keeps its own document.cookie jar
