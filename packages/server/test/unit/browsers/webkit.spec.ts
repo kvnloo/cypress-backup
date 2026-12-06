@@ -105,6 +105,15 @@ describe('lib/browsers/webkit', () => {
       expect(mocks.WebKitAutomation.create).toHaveBeenCalledWith(expect.objectContaining({ cdpSocketServer }))
     })
 
+    it('closes the tabs the app opened when asked to close extra targets', async () => {
+      wkInstance.closeExtraPages = vi.fn().mockResolvedValue(undefined)
+
+      await webkit.open(browser as any, 'http://the.url', options as any, automation as any)
+      await webkit.closeExtraTargets()
+
+      expect(wkInstance.closeExtraPages).toHaveBeenCalledOnce()
+    })
+
     describe('with experimentalDriver', () => {
       let inProcessBrowser
 
@@ -131,6 +140,13 @@ describe('lib/browsers/webkit', () => {
         expect(mocks.WebKitAutomation.create).toHaveBeenCalledWith(expect.objectContaining({ browser: inProcessBrowser }))
         expect(afterBrowserLaunchCalls()).toContainEqual(['after:browser:launch', browser, { webSocketDebuggerUrl: 'ws://bound' }])
         expect(instance.pid).toBe(123)
+      })
+
+      it('closes the browser when bind fails', async () => {
+        inProcessBrowser.bind.mockRejectedValue(new Error('address in use'))
+
+        await expect(webkit.open(browser as any, 'http://the.url', options as any, automation as any)).rejects.toThrow('address in use')
+        expect(inProcessBrowser.close).toHaveBeenCalled()
       })
 
       it('fails clearly when playwright-webkit has no bind', async () => {

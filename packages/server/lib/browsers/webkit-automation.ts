@@ -361,55 +361,50 @@ export class WebKitAutomation {
     .map(convertPlaywrightCookieToCyCookie)
   }
 
-  private async getCookie (filter: CyCookieFilter) {
-    const cookies = await this.context.cookies()
+  private findCookie (cookies: playwright.Cookie[], filter: CyCookieFilter) {
+    // playwright keeps returning a cookie past its expiry, which would shadow a live one with the same name
+    const liveCookies = cookies.filter((cookie) => cookie.expires === -1 || cookie.expires * 1000 > Date.now())
 
-    if (!cookies.length) return null
-
-    // first attempt to match cookie on strict domain
-    let cookie = cookies.find((cookie) => {
+    // first attempt to match cookie on strict domain, preferring the host-only cookie over a domain cookie for the same host
+    const strictMatches = liveCookies.filter((cookie) => {
       return cookieMatches(cookie, filter, { strictDomain: true })
     })
 
-    if (!cookie) {
-      cookie = cookies.find((cookie) => {
-        // if unable to match closest via strict domain, then return a cookie that matches the apex domain
-        return cookieMatches(cookie, filter)
-      })
+    return strictMatches.find((cookie) => cookie.domain === filter.domain) ?? strictMatches.at(0) ?? liveCookies.find((cookie) => {
+      // if unable to match closest via strict domain, then return a cookie that matches the apex domain
+      return cookieMatches(cookie, filter)
+    })
+  }
 
-      if (!cookie) return null
-    }
+  private async getCookie (filter: CyCookieFilter) {
+    const cookie = this.findCookie(await this.context.cookies(), filter)
 
-    return convertPlaywrightCookieToCyCookie(cookie)
+    return cookie ? convertPlaywrightCookieToCyCookie(cookie) : null
   }
 
   /**
    * Clears one specific cookie
    * @param filter the cookie to be cleared
-   * @returns the cleared cookie
+   * @returns the cleared cookie, or null when no cookie matched
    */
-  private async clearCookie (filter: CyCookieFilter): Promise<CyCookieFilter> {
+  private async clearCookie (filter: CyCookieFilter): Promise<CyCookie | null> {
     // webkit doesn't have a way to only clear certain cookies, so we have
     // to clear all cookies and put back the ones we don't want cleared
     const allCookies = await this.context.cookies()
-    // persist everything but the first cookie that matches
-    const persistCookies = allCookies.reduce((memo, cookie) => {
-      if (memo.matched || !cookieMatches(cookie, filter)) {
-        memo.cookies.push(cookie)
+    // persist everything but the cookie get:cookie would return
+    const cookieToClear = this.findCookie(allCookies, filter)
 
-        return memo
-      }
+    if (!cookieToClear) {
+      return null
+    }
 
-      memo.matched = true
-
-      return memo
-    }, { matched: false, cookies: [] as playwright.Cookie[] }).cookies
+    const persistCookies = allCookies.filter((cookie) => cookie !== cookieToClear)
 
     await this.context.clearCookies()
 
     if (persistCookies.length) await this.context.addCookies(persistCookies)
 
-    return filter
+    return convertPlaywrightCookieToCyCookie(cookieToClear)
   }
 
   /**
@@ -468,8 +463,28 @@ export class WebKitAutomation {
     }
 
     this.page.on('request', (request) => {
-      if (request.isNavigationRequest() && this.isAutFrame(request.frame())) {
-        pendingRequest = request
+      if (!request.isNavigationRequest()) {
+        return
+      }
+
+      let frame: playwright.Frame
+
+      try {
+        frame = request.frame()
+      } catch {
+        // thrown for a navigation request whose frame doesn't exist yet
+        return
+      }
+
+      if (!this.isAutFrame(frame)) {
+        return
+      }
+
+      const isRedirectHop = !!pendingRequest && request.redirectedFrom() === pendingRequest
+
+      pendingRequest = request
+
+      if (!isRedirectHop) {
         push({ event: 'started' })
       }
     })

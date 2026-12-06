@@ -15,6 +15,7 @@ import { createRemoteClock } from './clock'
 import { createRemotePage } from './screenshot_page'
 import querying from './commands/querying'
 import windowCommands from './commands/window'
+import actions from './commands/actions'
 import { createRemoteSnapshots } from './snapshots'
 
 const returnedFalse = (result) => result === false
@@ -79,12 +80,19 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
 
   // the agent script in a cross-origin AUT keeps its own document.cookie jar
   Cypress.on('set:cookie', (cookie) => callAut({ method: 'cookies', args: ['set:cookie', cookie] }))
-  Cypress.on('clear:cookie', (name) => callAut({ method: 'cookies', args: ['clear:cookie', name] }))
+  Cypress.on('clear:cookie', (name, cleared?: { domain?: string, path?: string } | null) => {
+    // the page's main world can read these arguments, so they leave out the cookie's value
+    // Chromium clears the cookie at every path, other browsers only the one they return
+    callAut({ method: 'cookies', args: ['clear:cookie', name, cleared && { domain: cleared.domain, path: Cypress.isBrowser({ family: 'chromium' }) ? undefined : cleared.path }] })
+  })
+
   Cypress.on('clear:cookies', () => callAut({ method: 'cookies', args: ['clear:cookies'] }))
 
   return {
-    commands: [querying, windowCommands],
+    commands: [querying, windowCommands, actions],
     readsAutDirectly: false,
+
+    flushRemoteErrors: () => Promise.resolve(Cypress.automation('remote:errors:flush', {})).catch(() => {}),
 
     // The server has already answered the dialog; it blocks the runner too while it's open.
     // A window:confirm handler can't change that answer, so it's flagged.
