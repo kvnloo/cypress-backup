@@ -27,6 +27,10 @@ const hasSteps = (args: unknown) => {
 
 const levelOf = (request: RemoteAgentRequest): AgentLevel => (request.method === 'snapshot' && !hasSteps(request.args) ? 'snapshot' : 'agent')
 
+// The AUT frame is sandboxed, which in Chrome stops element.focus() working without user activation,
+// so the methods that stand in for user input get the activation real input would carry
+const USER_INPUT_METHODS = ['click', 'type', 'focus', 'select']
+
 const targetOf = (level: AgentLevel) => (level === 'agent' ? `window.${AGENT_GLOBAL}` : `(window.${AGENT_GLOBAL} ?? window.${SNAPSHOT_GLOBAL})`)
 
 const INSTALLED_LEVEL = `window.${AGENT_GLOBAL} !== undefined ? 'agent' : window.${SNAPSHOT_GLOBAL} !== undefined ? 'snapshot' : 'none'`
@@ -193,6 +197,7 @@ export class CdpRemoteAgent {
       expression: `${targetOf(level)}.call(${JSON.stringify(method)}, ${JSON.stringify(context)}, ${JSON.stringify(args)})`,
       awaitPromise: true,
       returnByValue: true,
+      userGesture: USER_INPUT_METHODS.includes(method),
     })
 
     if (exceptionDetails) {

@@ -90,8 +90,8 @@ describe('remote:agent automation command', () => {
     expect(callsTo('Runtime.evaluate').map(([, params]) => params)).toEqual([
       { contextId: 10, expression: INSTALLED_LEVEL, returnByValue: true },
       { contextId: 10, expression: 'agent source' },
-      { contextId: 10, expression, awaitPromise: true, returnByValue: true },
-      { contextId: 10, expression, awaitPromise: true, returnByValue: true },
+      { contextId: 10, expression, awaitPromise: true, returnByValue: true, userGesture: false },
+      { contextId: 10, expression, awaitPromise: true, returnByValue: true, userGesture: false },
     ])
   })
 
@@ -148,6 +148,14 @@ describe('remote:agent automation command', () => {
 
     expect(await agent.call(frame, request)).toEqual({ ok: true, value: { elements: [] } })
     expect(callsTo('Page.createIsolatedWorld')).toHaveLength(2)
+  })
+
+  it('gives the frame user activation for the methods that stand in for user input', async () => {
+    const typeRequest = { method: 'type', context: { config: {} }, args: { steps: [{ type: 'get', selector: '#input' }], index: 0, timeout: 4000, chars: 'Ada Lovelace', options: {} } }
+
+    await agent.call(frame, typeRequest)
+
+    expect(callsTo('Runtime.evaluate').at(-1)?.[1]).toMatchObject({ expression: expect.stringMatching(/^window\.__cypressAgent\.call\("type"/), userGesture: true })
   })
 
   it('throws when the agent call throws in the page', async () => {
