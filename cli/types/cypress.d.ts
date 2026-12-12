@@ -4445,15 +4445,10 @@ declare namespace Cypress {
   }
 
   /**
-   * Names of DOM event constructors that `.trigger()` can build an event with,
-   * offered as suggestions for the `eventConstructor` option.
-   *
-   * `.trigger()` looks the name up on the application's `window` and calls it with
-   * `new` and your options, so names not listed here work too, as long as the browser
-   * lets scripts construct that event and your options include any fields its
-   * constructor requires. A name the window doesn't define fails the command, and one
-   * it can't construct, such as `'TextEvent'`, throws. `TouchEvent` is only defined in
-   * browsers with touch support, such as Chromium-based browsers.
+   * Event constructor names suggested for the `eventConstructor` option of `.trigger()`.
+   * The option accepts other names too: see {@link TriggerOptions.eventConstructor} for
+   * how a name is resolved. Chromium-based browsers define `TouchEvent`; desktop Firefox
+   * and Safari don't.
    */
   type TriggerEventConstructor =
     | 'Event'
@@ -4497,16 +4492,17 @@ declare namespace Cypress {
      */
     cancelable: boolean
     /**
-     * The name of the constructor to build the event with, such as `'MouseEvent'` or
-     * `'KeyboardEvent'`. It is looked up on the application's `window` and called with
-     * `new` and the rest of the options, so it has to be an event constructor that window
-     * defines and lets scripts call. The names in {@link Cypress.TriggerEventConstructor}
-     * are suggested; any other string is accepted too.
+     * The name of the constructor `.trigger()` builds the event with, such as `'MouseEvent'`
+     * or `'KeyboardEvent'`. `.trigger()` looks the name up on the application's `window` and
+     * calls it with `new` and your event options. Any string is accepted, but the command
+     * fails if that window doesn't define the name, and the browser throws if scripts can't
+     * construct that event (such as `'TextEvent'`) or a field its constructor requires is
+     * missing. The names in {@link Cypress.TriggerEventConstructor} are suggested.
      *
-     * Pass the constructor that matches the event whenever you pass event properties.
-     * The default plain `Event` knows none of them, so it attaches every property as-is
-     * to an event of the wrong type: a `mousedown` with `button` or `clientX` should use
-     * `'MouseEvent'`, and a `keydown` with `key` should use `'KeyboardEvent'`.
+     * Pass the constructor that matches the event whenever you pass event properties. The
+     * default plain `Event` doesn't read them, so `.trigger()` copies each one onto the event
+     * as-is, leaving an event of the wrong type: a `mousedown` with `button` or `clientX`
+     * should use `'MouseEvent'`, and a `keydown` with `key` should use `'KeyboardEvent'`.
      *
      * @default 'Event'
      * @example

@@ -855,8 +855,7 @@ cy
 
   cy.get('[popover]').trigger('toggle', { eventConstructor: 'ToggleEvent', oldState: 'closed', newState: 'open' })
 
-  // A name outside the suggestions, or one held in a `string`, still compiles: the
-  // driver looks it up on the application's window at runtime
+  // Names outside the suggestions, and values typed `string`, still compile
   cy.window().trigger('gamepadconnected', { eventConstructor: 'GamepadEvent' })
   const triggerWith = (constructorName: string) => {
     cy.get('div').trigger('mousedown', { eventConstructor: constructorName })
