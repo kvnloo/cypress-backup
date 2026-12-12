@@ -853,9 +853,11 @@ cy
   cy.get('input').trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Enter' })
   cy.get('div').trigger('my-custom-event', { eventConstructor: 'CustomEvent', detail: { id: 42 } })
 
+  cy.get('[popover]').trigger('toggle', { eventConstructor: 'ToggleEvent', oldState: 'closed', newState: 'open' })
+
   // A name outside the suggestions, or one held in a `string`, still compiles: the
   // driver looks it up on the application's window at runtime
-  cy.get('div').trigger('beforeinput', { eventConstructor: 'TextEvent' })
+  cy.window().trigger('gamepadconnected', { eventConstructor: 'GamepadEvent' })
   const triggerWith = (constructorName: string) => {
     cy.get('div').trigger('mousedown', { eventConstructor: constructorName })
     cy.get('div').trigger('my-custom-event', { eventConstructor: constructorName })
@@ -892,6 +894,7 @@ cy
     AnimationEvent: true,
     TransitionEvent: true,
     SubmitEvent: true,
+    ToggleEvent: true,
     ProgressEvent: true,
     MessageEvent: true,
     StorageEvent: true,

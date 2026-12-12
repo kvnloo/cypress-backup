@@ -4449,8 +4449,10 @@ declare namespace Cypress {
    * offered as suggestions for the `eventConstructor` option.
    *
    * `.trigger()` looks the name up on the application's `window` and calls it with
-   * `new`, so any constructor that window defines works, including ones not listed here.
-   * A name the window doesn't define fails the command. `TouchEvent` is only defined in
+   * `new` and your options, so names not listed here work too, as long as the browser
+   * lets scripts construct that event and your options include any fields its
+   * constructor requires. A name the window doesn't define fails the command, and one
+   * it can't construct, such as `'TextEvent'`, throws. `TouchEvent` is only defined in
    * browsers with touch support, such as Chromium-based browsers.
    */
   type TriggerEventConstructor =
@@ -4470,6 +4472,7 @@ declare namespace Cypress {
     | 'AnimationEvent'
     | 'TransitionEvent'
     | 'SubmitEvent'
+    | 'ToggleEvent'
     | 'ProgressEvent'
     | 'MessageEvent'
     | 'StorageEvent'
@@ -4495,9 +4498,10 @@ declare namespace Cypress {
     cancelable: boolean
     /**
      * The name of the constructor to build the event with, such as `'MouseEvent'` or
-     * `'KeyboardEvent'`. It is looked up on the application's `window`, so any event
-     * constructor that window defines is accepted; the names in
-     * {@link Cypress.TriggerEventConstructor} are suggested.
+     * `'KeyboardEvent'`. It is looked up on the application's `window` and called with
+     * `new` and the rest of the options, so it has to be an event constructor that window
+     * defines and lets scripts call. The names in {@link Cypress.TriggerEventConstructor}
+     * are suggested; any other string is accepted too.
      *
      * Pass the constructor that matches the event whenever you pass event properties.
      * The default plain `Event` knows none of them, so it attaches every property as-is
