@@ -856,7 +856,7 @@ cy
   cy.get('[popover]').trigger('toggle', { eventConstructor: 'ToggleEvent', oldState: 'closed', newState: 'open' })
 
   // Names outside the suggestions, and values typed `string`, still compile
-  cy.window().trigger('gamepadconnected', { eventConstructor: 'GamepadEvent' })
+  cy.window().trigger('pageshow', { eventConstructor: 'PageTransitionEvent', persisted: true })
   const triggerWith = (constructorName: string) => {
     cy.get('div').trigger('mousedown', { eventConstructor: constructorName })
     cy.get('div').trigger('my-custom-event', { eventConstructor: constructorName })
@@ -871,9 +871,9 @@ cy
   cy.get('div').trigger('my-custom-event', { eventConstructor: 1 }) // $ExpectError
 
   const knownName: Cypress.TriggerEventConstructor = 'WheelEvent'
+  const typoName: Cypress.TriggerEventConstructor = 'MouseEvnt' // $ExpectError
 
   cy.get('div').trigger('wheel', { eventConstructor: knownName, deltaY: 120 })
-  const typoName: Cypress.TriggerEventConstructor = 'MouseEvnt' // $ExpectError
 
   // Lists the union exactly: a missing name or an extra one fails to compile
   const allNames: Record<Cypress.TriggerEventConstructor, true> = {
