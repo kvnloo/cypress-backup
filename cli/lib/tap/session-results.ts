@@ -1,13 +1,23 @@
-import type { ClearResult, PinnedView, PinResult, ResolveSelectorResult, TapCommandResult, TapReporterSpecView, TapReporterView } from '@packages/cypress-sessions'
+import type { ClearResult, PinnedView, PinResult, ResolveSelectorResult, TapCommandHook, TapCommandResult, TapReporterHook, TapReporterSpecView, TapReporterStats, TapReporterView } from '@packages/cypress-sessions'
 import { throwTapError } from './tap-connection'
 import type { TapRunCounts, TapRunState } from './types'
 
 // The session can run a different Cypress version than this CLI, so a result is
-// checked before it is read as its contract type. Each guard checks the fields the
-// contract requires. A command row's `state` is left out: a recreated `cy.session`
+// checked before it is read as its contract type. Each guard checks the fields a view
+// can't be rendered without. A command row's `state` is left out: a recreated `cy.session`
 // row arrives as `warned`, which the contract doesn't list and the views still show.
 
 type UnknownRecord = Record<string, unknown>
+
+// The contract's views, less the labels and counts a renderer has a fallback for
+
+export type ReadableReporterView = Omit<TapReporterView, 'hooks'> & {
+  hooks: (Pick<TapReporterHook, 'hookId'> & Partial<TapReporterHook>)[]
+}
+
+export type ReadableReporterSpecView = Omit<TapReporterSpecView, 'stats'> & { stats: Partial<TapReporterStats> }
+
+export type ReadableCommandResult = Omit<TapCommandResult, 'hook'> & { hook: Partial<TapCommandHook> }
 
 const isRecord = (value: unknown): value is UnknownRecord => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -27,8 +37,10 @@ const isOneOf = (value: unknown, options: readonly string[]): boolean => typeof 
 
 const TEST_STATES = ['passed', 'failed', 'pending', 'skipped']
 
-const isCounts = (value: unknown): boolean => {
-  return isRecord(value) && TEST_STATES.every((state) => isNumber(value[state]))
+const isCounts = (value: unknown): value is TapRunCounts => {
+  return isRecord(value)
+    && TEST_STATES.some((state) => state in value)
+    && TEST_STATES.every((state) => isOptional(value[state], isNumber))
 }
 
 const isPinnedView = (value: unknown): value is PinnedView => {
@@ -39,12 +51,6 @@ const isPinnedView = (value: unknown): value is PinnedView => {
 }
 
 const isStartedAt = (value: unknown): value is string | null => value === null || isString(value)
-
-const isResults = (value: unknown): value is TapRunCounts => {
-  return isRecord(value)
-    && TEST_STATES.some((state) => state in value)
-    && TEST_STATES.every((state) => isOptional(value[state], isNumber))
-}
 
 export interface ReadRunState {
   runState: TapRunState
@@ -82,7 +88,7 @@ export const readRunState = (value: unknown): ReadRunState => {
     totalSpecs: detail('totalSpecs', isNumber),
     startedAt: detail('startedAt', isStartedAt),
     totalTests: detail('totalTests', isNumber),
-    results: detail('results', isResults),
+    results: detail('results', isCounts),
     error: detail('error', isString),
     pinned: detail('pinned', isPinnedView),
   }
@@ -90,7 +96,7 @@ export const readRunState = (value: unknown): ReadRunState => {
   return { runState, unreadable }
 }
 
-const UNREADABLE_ERROR = 'The spec failed with an error this version of Cypress can\'t read. Run `cypress tap status --json` to see it.'
+const UNREADABLE_ERROR = 'The session reported an error this version of Cypress can\'t read. Run `cypress tap status --json` to see it.'
 
 /**
  * Puts a run's unreadable details back into what a command prints: as the session sent
@@ -109,10 +115,10 @@ export const isResolveSelectorResult = (value: unknown): value is ResolveSelecto
   return isRecord(value) && isListOf(value.selectors, ({ index, selector }) => isNumber(index) && (selector === null || isString(selector)))
 }
 
-export const isReporterView = (value: unknown): value is TapReporterView => {
+export const isReporterView = (value: unknown): value is ReadableReporterView => {
   return isRecord(value)
     && isRecord(value.test) && isString(value.test.id) && isString(value.test.title) && isString(value.test.fullTitle) && isOneOf(value.test.state, TEST_STATES)
-    && isListOf(value.hooks, ({ hookId, hookName }) => isString(hookId) && isString(hookName))
+    && isListOf(value.hooks, ({ hookId, hookName }) => isString(hookId) && isOptional(hookName, isString))
     && isListOf(value.sessions, ({ name }) => isString(name))
     && isListOf(value.agents, () => true)
     && isListOf(value.routes, () => true)
@@ -127,16 +133,16 @@ const isSpecTest = ({ id, title, state, attempts }: UnknownRecord): boolean => {
     && isOptional(attempts, (list) => isListOf(list, (attempt) => isNumber(attempt.attempt) && isOneOf(attempt.state, TEST_STATES)))
 }
 
-export const isReporterSpecView = (value: unknown): value is TapReporterSpecView => {
+export const isReporterSpecView = (value: unknown): value is ReadableReporterSpecView => {
   return isRecord(value)
     && isCounts(value.stats)
     && isListOf(value.tests, isSpecTest)
     && isListOf(value.suites, ({ title, tests }) => isString(title) && isListOf(tests, isSpecTest))
 }
 
-export const isCommandResult = (value: unknown): value is TapCommandResult => {
+export const isCommandResult = (value: unknown): value is ReadableCommandResult => {
   return isRecord(value)
-    && isRecord(value.hook) && isString(value.hook.hookId)
+    && isRecord(value.hook) && isOptional(value.hook.hookId, isString) && isOptional(value.hook.hookName, isString)
     && isListOf(value.snapshots, ({ index }) => isNumber(index))
     && isOptional(value.consoleProps, isRecord)
 }

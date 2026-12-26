@@ -131,7 +131,8 @@ describe('lib/tap/session-results', () => {
       ['test', { ...view.test, title: undefined }],
       ['test', { ...view.test, fullTitle: undefined }],
       ['test', { ...view.test, state: 'retried' }],
-      ['hooks', [{ hookId: 'r8' }]],
+      ['hooks', [{ hookName: 'test body' }]],
+      ['hooks', [{ hookId: 'r8', hookName: 8 }]],
       ['sessions', [{ id: 'admin-user' }]],
       ['agents', undefined],
       ['routes', ['**/comments/*']],
@@ -156,7 +157,8 @@ describe('lib/tap/session-results', () => {
     })
 
     it.each<[keyof TapReporterSpecView, unknown]>([
-      ['stats', { passed: 2 }],
+      ['stats', { total: 2 }],
+      ['stats', { passed: '2', failed: 0 }],
       ['tests', [{ ...test, id: undefined }]],
       ['tests', [{ ...test, title: undefined }]],
       ['tests', [{ ...test, state: 'retried' }]],
@@ -188,7 +190,9 @@ describe('lib/tap/session-results', () => {
     })
 
     it.each<[keyof TapCommandResult, unknown]>([
-      ['hook', { hookName: 'test body' }],
+      ['hook', undefined],
+      ['hook', { hookId: 2 }],
+      ['hook', { hookId: 'r2', hookName: 2 }],
       ['snapshots', [{ name: 'before' }]],
       ['consoleProps', 'Selector: #user'],
     ])('rejects a command whose %s is %j', (name, field) => {

@@ -66,6 +66,41 @@ describe('lib/tap/render', () => {
     expect(render('reporter', single)).toBe(stripVTControlCharacters(renderReporterHuman(single)))
   })
 
+  it('renders the reporter overview with the counts it was sent', () => {
+    const overview = { spec: 'cypress/e2e/login.cy.ts', stats: { passed: 3, failed: 1 }, tests: [{ id: 'r2', title: 'logs in', state: 'passed' }], suites: [] }
+
+    expect(render('reporter', overview)).toBe([
+      'cypress/e2e/login.cy.ts',
+      '✓ 3  ✖ 1  ○ --  --',
+      '',
+      '   r2  ✓ logs in',
+    ].join('\n'))
+  })
+
+  it('renders a reporter section whose hook has no name under a generic heading', () => {
+    const single = {
+      test: { id: 'r2', title: 'logs in', fullTitle: 'Login > logs in', state: 'passed' },
+      hooks: [{ hookId: 'r2' }],
+      sessions: [],
+      agents: [],
+      routes: [],
+      commands: [{ id: '1', name: 'visit', message: '/login', state: 'passed', hookId: 'r2' }],
+    }
+
+    expect(render('reporter', single)).toBe([
+      '✓ Login > logs in  passed',
+      '',
+      'COMMANDS · r2',
+      '   1  visit  /login',
+    ].join('\n'))
+  })
+
+  it('renders a command whose hook has no id under the hook name alone', () => {
+    const command = { id: '3', name: 'get', message: '#user', state: 'passed', hook: { hookName: 'test body' }, snapshots: [] }
+
+    expect(renderCommand(command, {})?.split('\n').slice(0, 2)).toEqual(['TEST BODY', '✓  3  get  #user  passed'])
+  })
+
   it('renders a pin result', () => {
     expect(render('pin', { cleared: true })).toBe('⚲ PIN CLEARED')
   })

@@ -935,7 +935,7 @@ describe('lib/exec/tap', () => {
         mockConnection(schema, { result: { ...runState, state: 'failed', error } } satisfies TapExecResult)
 
         expect(await tap.start(['status'], {})).toBe(0)
-        expect(logger.print()).toContain('an error this version of Cypress can\'t read')
+        expect(logger.print()).toContain('The session reported an error this version of Cypress can\'t read')
 
         logger.reset()
 
@@ -1460,7 +1460,7 @@ describe('lib/exec/tap', () => {
           const output = stripVTControlCharacters(logger.print())
 
           expect(output).toContain('✓ 3  ✖ 1  ○ --')
-          expect(output).toContain('an error this version of Cypress can\'t read')
+          expect(output).toContain('The session reported an error this version of Cypress can\'t read')
           expect(output).not.toContain('[object Object]')
         })
       })
